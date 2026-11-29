@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Calib, Climate, Resort, ResortWx, Summary, Units } from './lib/types';
-import { applyCalib, pointOf } from './lib/resorts';
+import type { Calib, Climate, Resort, ResortWx, Slr, Summary, Units } from './lib/types';
+import { applyCalib, applySlr, pointOf } from './lib/resorts';
 import { fetchHourly } from './lib/openmeteo';
 import { processHourly, scoreAll } from './lib/snow';
 
@@ -108,16 +108,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const base = import.meta.env.BASE_URL;
     Promise.all([
-      fetch(`${base}data/resorts.json`).then((r) => r.json()),
-      fetch(`${base}data/calib.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch(`${base}data/resorts.json`, { cache: 'no-cache' }).then((r) => r.json()),
+      fetch(`${base}data/calib.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      fetch(`${base}data/slr.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
       loadSummary(),
     ])
-      .then(([rs, calib]: [Resort[], Calib | null, void]) => setResorts(applyCalib(rs, calib)))
+      .then(([rs, calib, slr]: [Resort[], Calib | null, Slr | null, void]) => setResorts(applySlr(applyCalib(rs, calib), slr)))
       .catch((e) => setError(String(e)))
       .finally(() => setLoading(false));
     // extras load after the essentials
-    fetch(`${base}data/airports.json`).then((r) => (r.ok ? r.json() : null)).then(setAirports).catch(() => {});
-    fetch(`${base}data/climate.json`).then((r) => (r.ok ? r.json() : null)).then(setClimate).catch(() => {});
+    fetch(`${base}data/airports.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then(setAirports).catch(() => {});
+    fetch(`${base}data/climate.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then(setClimate).catch(() => {});
     const onVisible = () => {
       if (document.visibilityState === 'visible' && Date.now() - loadedAt.current > 30 * 60_000) loadSummary();
     };

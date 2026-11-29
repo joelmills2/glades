@@ -13,9 +13,9 @@
 // by the shared budget in scripts/data/usage.json, and the summary is rebuilt from the cache every run.
 // Usage: npx tsx scripts/build-climate.ts
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import type { Climate, ClimateEntry, Resort } from '../src/lib/types';
+import type { Climate, ClimateEntry, Resort, Slr } from '../src/lib/types';
 import { slrFromTemp } from '../src/lib/snow';
-import { isMajor } from '../src/lib/resorts';
+import { applySlr, isMajor } from '../src/lib/resorts';
 import { Budget, BudgetDone, DailyLimit, getJson, omWeight } from './lib/net';
 import { loadStations, nearStations, stationDaily } from './lib/snotel';
 
@@ -44,7 +44,9 @@ interface Raw {
 
 mkdirSync(DIR, { recursive: true });
 const budget = new Budget('scripts/data/usage.json', Number(process.env.OM_DAILY_CAP ?? 5000), Number(process.env.OM_RUN_CAP ?? 2000));
-const resorts: Resort[] = JSON.parse(readFileSync('public/data/resorts.json', 'utf8')).filter(isMajor);
+// Regional snow-density factors (build-slr.ts) apply when turning snow water into depth
+const slr: Slr | null = existsSync('public/data/slr.json') ? JSON.parse(readFileSync('public/data/slr.json', 'utf8')) : null;
+const resorts: Resort[] = applySlr(JSON.parse(readFileSync('public/data/resorts.json', 'utf8')), slr).filter(isMajor);
 const rawPath = (id: string) => `${DIR}/${id}.json`;
 const raw = new Map<string, Raw>();
 for (const f of readdirSync(DIR)) if (f.endsWith('.json')) raw.set(f.slice(0, -5), JSON.parse(readFileSync(`${DIR}/${f}`, 'utf8')));
@@ -130,13 +132,13 @@ try {
 }
 
 // 3. Summarize every resort from its cache (no downloads). Older entries stay until replaced.
-function summarize(r: Raw): ClimateEntry {
+function summarize(r: Raw, q: number): ClimateEntry {
   const ys = Object.keys(r.winters);
   const sw = Array.from({ length: WEEKS }, () => 0), pw = [...sw], sd = [...sw];
   let tot = 0;
   for (const y of ys) {
     const { s, t } = r.winters[y];
-    const cm = s.map((v, i) => (v * slrFromTemp(t[i])) / 10);
+    const cm = s.map((v, i) => (v * slrFromTemp(t[i]) * q) / 10);
     tot += cm.reduce((a, b) => a + b, 0);
     for (let k = 0; k < WEEKS; k++) {
       const days = cm.slice(k * 7, k * 7 + 7);
@@ -157,7 +159,7 @@ let done = 0;
 for (const r of resorts) {
   const e = raw.get(r.id);
   if (e && Object.keys(e.winters).length >= MIN_WINTERS && (e.src === 'station' || !missing(r.id).length)) {
-    climate.c[r.id] = summarize(e);
+    climate.c[r.id] = summarize(e, r.q ?? 1);
     done++;
   }
 }

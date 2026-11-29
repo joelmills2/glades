@@ -127,7 +127,7 @@ export function HourlyChart({ h, off }: { h: Hourly; off: number }) {
         data={{
           labels,
           datasets: [
-            { type: 'bar' as const, label: `Snow (${snowUnit(units)}/h)`, data: sl.map((i) => +snowVal(hourSnow(h.precip[i], h.snowfall[i], h.temp[i]).cm, units).toFixed(2)), backgroundColor: cssVar('--accent'), yAxisID: 'ys', barPercentage: 1, categoryPercentage: 1 },
+            { type: 'bar' as const, label: `Snow (${snowUnit(units)}/h)`, data: sl.map((i) => +snowVal(hourSnow(h.precip[i], h.snowfall[i], h.temp[i], h.q ?? 1).cm, units).toFixed(2)), backgroundColor: cssVar('--accent'), yAxisID: 'ys', barPercentage: 1, categoryPercentage: 1 },
             { type: 'line' as const, label: `Temp (${fl})`, data: sl.map((i) => Math.round(tempVal(h.temp[i], units))), borderColor: cssVar('--warn'), pointRadius: 0, borderWidth: 1.8, yAxisID: 'yt', tension: 0.3 },
             { type: 'line' as const, label: `Gusts (${wl})`, data: sl.map((i) => Math.round(windVal(h.gust[i], units))), borderColor: cssVar('--muted'), borderDash: [3, 3], pointRadius: 0, borderWidth: 1.2, yAxisID: 'yt', tension: 0.3 },
           ] as any,

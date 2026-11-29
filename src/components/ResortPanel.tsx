@@ -296,7 +296,7 @@ export { todayIndex };
 
 const pctStr = (k: number) => (Math.abs(k - 1) < 0.03 ? 'no change' : `${k > 1 ? '+' : '−'}${Math.round(Math.abs(k - 1) * 100)}%`);
 
-/** Where this resort's forecast correction and snow history come from. */
+/** How measured station data corrects this resort's numbers: precipitation, snow density, history. */
 function StationCheck({ resort }: { resort: Resort }) {
   const { units, climate } = useApp();
   const c = resort.cal;
@@ -304,7 +304,7 @@ function StationCheck({ resort }: { resort: Resort }) {
   const none = resort.c === 'US' ? 'no SNOTEL station within 15 km' : 'no snow stations in our data for this country';
   return (
     <section>
-      <h4>Snow station check <Info id="calib" /></h4>
+      <h4>Station corrections <Info id="calib" /></h4>
       <p className="small">
         <b>Forecast:</b>{' '}
         {c ? (
@@ -317,6 +317,21 @@ function StationCheck({ resort }: { resort: Resort }) {
           </>
         ) : (
           <span className="muted">weather models, uncorrected ({none}).</span>
+        )}
+      </p>
+      <p className="small">
+        <b>Snow density:</b>{' '}
+        {resort.slr ? (
+          <>
+            {Math.abs(resort.slr.q - 1) < 0.03
+              ? 'about what temperature alone suggests'
+              : resort.slr.q < 1
+                ? <>snow here is <b>denser</b> than temperature alone suggests, so depths are <b>{pctStr(resort.slr.q)}</b></>
+                : <>snow here is <b>lighter</b> than temperature alone suggests, so depths are <b>{pctStr(resort.slr.q)}</b></>}
+            <span className="muted"> (from snowfall measured at {resort.slr.n} NOAA station{resort.slr.n > 1 ? 's' : ''}, nearest {resort.slr.km} km)</span>.
+          </>
+        ) : (
+          <span className="muted">no NOAA snowfall stations within 150 km, uncorrected.</span>
         )}
       </p>
       {h && (

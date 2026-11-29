@@ -19,11 +19,14 @@ export function slrFromTemp(t: number): number {
   return SLR_TABLE[SLR_TABLE.length - 1][1];
 }
 
-/** Split one hour's precip into snow water + rain using the model's phase, then apply our SLR. */
-export function hourSnow(precip: number, modelSnowCm: number, temp: number) {
+/**
+ * Split one hour's precip into snow water + rain using the model's phase, then apply our SLR.
+ * q is the place's regional snow-density factor (wet coastal snow < 1), measured by build-slr.ts.
+ */
+export function hourSnow(precip: number, modelSnowCm: number, temp: number, q = 1) {
   const swe = modelSnowCm > 0 ? Math.min(precip, modelSnowCm / 0.7) : 0;
   const rain = Math.max(0, precip - swe);
-  const slr = slrFromTemp(temp);
+  const slr = slrFromTemp(temp) * q;
   return { swe, rain, slr, cm: (swe * slr) / 10 };
 }
 
@@ -49,7 +52,7 @@ export function dayDiff(a: string, b: string) {
 /** Turn an hourly series into compact per-day values, storms and ski-day scores. */
 export function processHourly(h: Hourly, off: number, upd = Math.floor(Date.now() / 1000)): ResortWx {
   const n = h.time.length;
-  const hs = h.time.map((_, i) => hourSnow(h.precip[i] ?? 0, h.snowfall[i] ?? 0, h.temp[i] ?? 0));
+  const hs = h.time.map((_, i) => hourSnow(h.precip[i] ?? 0, h.snowfall[i] ?? 0, h.temp[i] ?? 0, h.q ?? 1));
   const d0 = localParts(h.time[0], off).date;
   const days = dayDiff(d0, localParts(h.time[n - 1], off).date) + 1;
 

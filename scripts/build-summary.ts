@@ -8,10 +8,10 @@
 // Usage: npx tsx scripts/build-summary.ts [--full | --majors] [--limit N]
 //   PREV_SUMMARY_URL: the deployed summary.json to carry forward (optional)
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import type { Calib, Resort, Summary } from '../src/lib/types';
+import type { Calib, Resort, Slr, Summary } from '../src/lib/types';
 import { fetchHourly } from '../src/lib/openmeteo';
 import { processHourly } from '../src/lib/snow';
-import { applyCalib, isMajor, pointOf } from '../src/lib/resorts';
+import { applyCalib, applySlr, isMajor, pointOf } from '../src/lib/resorts';
 
 const BATCH = 40; // locations per request
 const PAUSE_MS = 9000; // keep well under Open-Meteo's per-minute limit
@@ -20,7 +20,8 @@ const STALE_S = 24 * 3600; // after a day without a refresh, a carried-forward f
 const arg = (k: string) => process.argv.indexOf(k);
 const limit = arg('--limit') > 0 ? Number(process.argv[arg('--limit') + 1]) : Infinity;
 const calib: Calib | null = existsSync('public/data/calib.json') ? JSON.parse(readFileSync('public/data/calib.json', 'utf8')) : null;
-const resorts: Resort[] = applyCalib(JSON.parse(readFileSync('public/data/resorts.json', 'utf8')), calib).slice(0, limit);
+const slr: Slr | null = existsSync('public/data/slr.json') ? JSON.parse(readFileSync('public/data/slr.json', 'utf8')) : null;
+const resorts: Resort[] = applySlr(applyCalib(JSON.parse(readFileSync('public/data/resorts.json', 'utf8')), calib), slr).slice(0, limit);
 
 // The last deployed summary, to carry forward resorts we don't refresh this run
 let prev: Summary | null = null;

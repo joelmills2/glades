@@ -15,6 +15,8 @@ export interface Resort {
   // Forecast precipitation correction from nearby SNOTEL stations (attached from calib.json at load)
   k?: number; // 1 = none
   cal?: CalibEntry; // the stations behind k
+  q?: number; // snow-density factor from NOAA stations (slr.json); 1 = none
+  slr?: SlrEntry;
 }
 
 /** Hourly weather series for one location (unix seconds, UTC). */
@@ -27,6 +29,7 @@ export interface Hourly {
   gust: number[]; // km/h
   fl: (number | null)[]; // freezing level (m)
   depth: (number | null)[]; // snow depth (m)
+  q?: number; // regional snow-density factor for this place (see Slr); 1 = none
 }
 
 export interface Storm {
@@ -81,3 +84,11 @@ export interface CalibEntry {
 }
 export interface Calib { built: number; winters: string; c: Record<string, CalibEntry> }
 export interface Climate { start: string; weeks: number; built: number; src?: string; c: Record<string, ClimateEntry> }
+
+/** Per-area snow-density correction from NOAA GHCN-Daily stations (scripts/build-slr.ts). */
+export interface SlrEntry {
+  q: number; // multiply our snow-to-liquid ratio by this
+  n: number; // stations used
+  km: number; // distance to the nearest one
+}
+export interface Slr { built: number; winters: string; c: Record<string, SlrEntry> }

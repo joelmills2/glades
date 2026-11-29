@@ -1,6 +1,7 @@
 name: Build snow history
 
-# Builds SNOTEL forecast corrections (calib.json) and weekly snow history (climate.json), then
+# Builds SNOTEL forecast corrections (calib.json), NOAA snow-density factors (slr.json) and weekly
+# snow history (climate.json), then
 # commits progress. Station data is free; Open-Meteo use is capped at 5,000 calls/day (2,000 per
 # step per run) via scripts/data/usage.json, so each run takes minutes. Raw data is cached in scripts/data,
 # so once everything is current a run does almost nothing until a new winter ends (May).
@@ -31,6 +32,10 @@ jobs:
         run: npx tsx scripts/build-calibration.ts
         timeout-minutes: 25
         env: { OM_DAILY_CAP: 5000, OM_RUN_CAP: 2000 }
+      - name: Snow density from NOAA stations (free; quick once cached)
+        if: always()
+        run: npx tsx scripts/build-slr.ts
+        timeout-minutes: 30
       - name: Snow history (stations, then the 9 km model)
         if: always()
         run: npx tsx scripts/build-climate.ts
@@ -39,11 +44,11 @@ jobs:
       - name: Commit progress
         if: always()
         run: |
-          git add -N scripts/data public/data/calib.json 2>/dev/null || true
-          git diff --quiet -- public/data/climate.json public/data/calib.json scripts/data && { echo "No changes"; exit 0; }
+          git add -N scripts/data public/data/calib.json public/data/slr.json 2>/dev/null || true
+          git diff --quiet -- public/data/climate.json public/data/calib.json public/data/slr.json scripts/data && { echo "No changes"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add public/data/climate.json public/data/calib.json scripts/data
+          git add public/data/climate.json public/data/calib.json public/data/slr.json scripts/data
           git commit -m "Update snow history and station corrections"
           git pull --rebase
           git push
