@@ -6,9 +6,9 @@
 // RESUMABLE: it skips resorts already in climate.json, paces itself under the hourly limit, and
 // stops cleanly when the daily limit is hit. Rerun it (npm run climate) until it reports done.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import type { Climate, ClimateEntry, Resort } from '../src/lib/types';
+import type { Calib, Climate, ClimateEntry, Resort } from '../src/lib/types';
 import { slrFromTemp } from '../src/lib/snow';
-import { isMajor } from '../src/lib/resorts';
+import { applyCalib, isMajor } from '../src/lib/resorts';
 
 
 const OUT = 'public/data/climate.json';
@@ -22,7 +22,9 @@ const BATCH = 10;
 const PAUSE_MS = 105_000; // 10 locations × ~13 = ~130 weight/request → ~4.5k/hour (limit 5k)
 const POW_CM = 15;
 
-const resorts: Resort[] = JSON.parse(readFileSync('public/data/resorts.json', 'utf8')).filter(isMajor);
+// SNOTEL corrections (scripts/build-calibration.ts) scale the model's precipitation per resort
+const calib: Calib | null = existsSync('public/data/calib.json') ? JSON.parse(readFileSync('public/data/calib.json', 'utf8')) : null;
+const resorts: Resort[] = applyCalib(JSON.parse(readFileSync('public/data/resorts.json', 'utf8')), calib).filter(isMajor);
 const climate: Climate = existsSync(OUT)
   ? JSON.parse(readFileSync(OUT, 'utf8'))
   : { start: '11-01', weeks: WEEKS, built: 0, c: {} };
@@ -30,8 +32,9 @@ const climate: Climate = existsSync(OUT)
 // May), entries are rebuilt one batch at a time and the old ones stay visible until they're replaced.
 const key = `${MODEL}:${SEASONS[0]}-${SEASONS[SEASONS.length - 1]}`;
 climate.src = key;
-const todo = resorts.filter((r) => climate.c[r.id]?.src !== key);
-const fresh = () => resorts.filter((r) => climate.c[r.id]?.src === key).length;
+const current = (r: Resort) => climate.c[r.id]?.src === key && (climate.c[r.id].k ?? 1) === (r.kh ?? 1);
+const todo = resorts.filter((r) => !current(r));
+const fresh = () => resorts.filter(current).length;
 console.log(`${fresh()}/${resorts.length} up to date, ${todo.length} to go (winters ${SEASONS[0]}–${String(SEASONS[0] + 1).slice(2)} to ${LAST}–${String(LAST + 1).slice(2)})`);
 
 async function fetchSeason(batch: Resort[], y: number) {
@@ -55,7 +58,7 @@ async function fetchSeason(batch: Resort[], y: number) {
   }
 }
 
-function summarize(seasons: any[]): ClimateEntry {
+function summarize(seasons: any[], k: number): ClimateEntry {
   const w: [number, number, number][] = [];
   let tot = 0;
   const perSeasonWeek: number[][] = []; // [season][week] cm
@@ -64,7 +67,7 @@ function summarize(seasons: any[]): ClimateEntry {
   for (const s of seasons) {
     const d = s.daily;
     const cm: number[] = d.time.map((_: string, i: number) => {
-      const p = d.precipitation_sum[i] ?? 0, sf = d.snowfall_sum[i] ?? 0, t = d.temperature_2m_mean[i] ?? 0;
+      const p = (d.precipitation_sum[i] ?? 0) * k, sf = (d.snowfall_sum[i] ?? 0) * k, t = d.temperature_2m_mean[i] ?? 0;
       const swe = sf > 0 ? Math.min(p, sf / 0.7) : 0;
       return (swe * slrFromTemp(t)) / 10;
     });
@@ -98,7 +101,7 @@ try {
       bySeason.push(await fetchSeason(batch, y));
       await new Promise((r) => setTimeout(r, PAUSE_MS));
     }
-    batch.forEach((r, j) => { climate.c[r.id] = { ...summarize(bySeason.map((s) => s[j])), src: key }; });
+    batch.forEach((r, j) => { climate.c[r.id] = { ...summarize(bySeason.map((s) => s[j]), r.kh ?? 1), src: key, ...(r.kh && r.kh !== 1 ? { k: r.kh } : {}) }; });
     save();
     console.log(`${fresh()}/${resorts.length} — ${batch.map((r) => r.n).join(', ')}`);
   }

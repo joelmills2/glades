@@ -11,6 +11,7 @@ import { Info } from './Help';
 import { Icon } from './Icon';
 import { PassBadges, TripLinks } from './TripLinks';
 import { BestWeeks } from './History';
+import { pointOf } from '../lib/resorts';
 
 interface Live { summit: { h: Hourly; off: number; wx: ResortWx }; base: ResortWx | null; at: number }
 const cache = new Map<string, { live?: Live; ens?: Ens; models?: Awaited<ReturnType<typeof fetchModels>> }>();
@@ -33,8 +34,8 @@ export function ResortPanel({ id }: { id: string }) {
     if (c.live && Date.now() - c.live.at < FRESH_MS) return;
     let dead = false;
     const top = resort.top ?? resort.base;
-    const pts = [{ lat: resort.lat, lon: resort.lon, elev: top }];
-    if (resort.base != null && resort.top != null && resort.top - resort.base > 150) pts.push({ lat: resort.lat, lon: resort.lon, elev: resort.base });
+    const pts = [pointOf(resort, top)];
+    if (resort.base != null && resort.top != null && resort.top - resort.base > 150) pts.push(pointOf(resort, resort.base));
     fetchHourly(pts)
       .then((res) => {
         if (dead) return;
@@ -172,6 +173,8 @@ function Body({ resort, wx, live, ens, models }: { resort: Resort; wx: ResortWx;
       <details className="more">
         <summary><h3>More detail</h3> <span className="small muted">charts, odds, rain line, models</span></summary>
 
+        <StationCheck resort={resort} />
+
         <section>
           <h4>Today</h4>
           <div className="reasons">
@@ -290,3 +293,30 @@ function ModelTable({ models, startDate }: { models: Awaited<ReturnType<typeof f
 }
 
 export { todayIndex };
+
+const pctStr = (k: number) => (Math.abs(k - 1) < 0.03 ? 'no change' : `${k > 1 ? '+' : '−'}${Math.round(Math.abs(k - 1) * 100)}%`);
+
+/** Which snow stations corrected this resort's numbers, and by how much. */
+function StationCheck({ resort }: { resort: Resort }) {
+  const { units } = useApp();
+  const c = resort.cal;
+  return (
+    <section>
+      <h4>Snow station check <Info id="calib" /></h4>
+      {c ? (
+        <>
+          <p className="small">
+            Forecast snow <b>{pctStr(c.f)}</b> · history <b>{pctStr(c.h)}</b>, matched to measured precipitation at{' '}
+            {c.st.map((s, i) => (
+              <span key={s.n}>{i > 0 && ' and '}<b>{s.n}</b> <span className="muted">({s.km} km away, {elevStr(s.elev, units)})</span></span>
+            ))}.
+          </p>
+        </>
+      ) : (
+        <p className="small muted">
+          {resort.c === 'US' ? 'No SNOTEL station within 15 km' : 'No snow stations in our data for this country'}, so these are the weather models’ numbers, uncorrected.
+        </p>
+      )}
+    </section>
+  );
+}

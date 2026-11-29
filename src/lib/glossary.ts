@@ -52,7 +52,11 @@ export const GLOSSARY = {
   },
   history: {
     title: 'Best weeks to go',
-    text: 'Average snowfall each week of the season over every winter since 2017–18, and how often that week had at least one 15 cm (6″) day. It comes from a 9 km weather model, not snow stakes. Which weeks are snowiest is fairly reliable, but totals can be well off for a single mountain: spot checks ran 30–50% low at big interior mountains like Big Sky and Powder Mountain and about 40% high at Whistler. Use it to pick weeks, and be careful comparing resorts.',
+    text: 'Average snowfall each week of the season over every winter since 2017–18, and how often that week had at least one 15 cm (6″) day. It comes from a 9 km weather model, not snow stakes. Which weeks are snowiest is fairly reliable. For US resorts near a snow station the totals are corrected to measured precipitation (see Snow station check); elsewhere they can be well off for a single mountain, like about 40% high at Whistler. Use it to pick weeks, and be careful comparing uncorrected resorts.',
+  },
+  calib: {
+    title: 'Snow station check',
+    text: 'Weather models smooth mountains, so they often miss (or overdo) the extra snow terrain squeezes out. For US resorts with a SNOTEL snow station within 15 km, Glades compares two winters of the station’s measured precipitation with what the models gave for that exact spot, and scales the resort’s forecasts and history by the ratio. Gauges catch a little less snow than falls in wind, so if anything this under-corrects. Canadian, Mexican and eastern US resorts have no stations, so their numbers are uncorrected.',
   },
   trip: {
     title: 'Trip links',

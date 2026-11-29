@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Climate, Resort, ResortWx, Summary, Units } from './lib/types';
+import type { Calib, Climate, Resort, ResortWx, Summary, Units } from './lib/types';
+import { applyCalib, pointOf } from './lib/resorts';
 import { fetchHourly } from './lib/openmeteo';
 import { processHourly, scoreAll } from './lib/snow';
 
@@ -103,8 +104,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const base = import.meta.env.BASE_URL;
-    Promise.all([fetch(`${base}data/resorts.json`).then((r) => r.json()), loadSummary()])
-      .then(([rs]: [Resort[], void]) => setResorts(rs))
+    Promise.all([
+      fetch(`${base}data/resorts.json`).then((r) => r.json()),
+      fetch(`${base}data/calib.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+      loadSummary(),
+    ])
+      .then(([rs, calib]: [Resort[], Calib | null, void]) => setResorts(applyCalib(rs, calib)))
       .catch((e) => setError(String(e)))
       .finally(() => setLoading(false));
     // extras load after the essentials
@@ -172,7 +177,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const list = ids.map((id) => byId.get(id)).filter(Boolean) as Resort[];
         for (let i = 0; i < list.length; i += 40) {
           const b = list.slice(i, i + 40);
-          const res = await fetchHourly(b.map((r) => ({ lat: r.lat, lon: r.lon, elev: r.top ?? r.base })));
+          const res = await fetchHourly(b.map((r) => pointOf(r)));
           const upd: Record<string, ResortWx> = {};
           res.forEach((x, j) => { upd[b[j].id] = processHourly(x.hourly, x.off); });
           setWx((cur) => ({ ...cur, ...upd }));

@@ -6,7 +6,8 @@ const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const ENSEMBLE = 'https://ensemble-api.open-meteo.com/v1/ensemble';
 const HOURLY_VARS = 'temperature_2m,precipitation,snowfall,wind_speed_10m,wind_gusts_10m,freezing_level_height,snow_depth';
 
-export interface Point { lat: number; lon: number; elev: number | null }
+// k: precipitation correction from nearby snow stations (1 = none). Applied to precip and snowfall.
+export interface Point { lat: number; lon: number; elev: number | null; k?: number }
 export interface HourlyResult { hourly: Hourly; off: number; tz: string }
 
 const fmt = (x: number) => x.toFixed(4);
@@ -27,7 +28,7 @@ function elevParam(pts: Point[]) {
   return pts.every((p) => p.elev == null) ? '' : `&elevation=${pts.map((p) => (p.elev == null ? 'nan' : Math.round(p.elev))).join(',')}`;
 }
 
-function parseHourly(d: any): HourlyResult {
+function parseHourly(d: any, k = 1): HourlyResult {
   const h = d.hourly;
   return {
     off: d.utc_offset_seconds,
@@ -35,8 +36,8 @@ function parseHourly(d: any): HourlyResult {
     hourly: {
       time: h.time,
       temp: h.temperature_2m.map((x: number | null) => x ?? 0),
-      precip: h.precipitation.map((x: number | null) => x ?? 0),
-      snowfall: h.snowfall.map((x: number | null) => x ?? 0),
+      precip: h.precipitation.map((x: number | null) => (x ?? 0) * k),
+      snowfall: h.snowfall.map((x: number | null) => (x ?? 0) * k),
       wind: h.wind_speed_10m.map((x: number | null) => x ?? 0),
       gust: h.wind_gusts_10m.map((x: number | null) => x ?? 0),
       fl: h.freezing_level_height,
@@ -50,7 +51,7 @@ export async function fetchHourly(pts: Point[], pastDays = 7, forecastDays = 16)
   const url = `${FORECAST}?latitude=${pts.map((p) => fmt(p.lat)).join(',')}&longitude=${pts.map((p) => fmt(p.lon)).join(',')}`
     + `${elevParam(pts)}&hourly=${HOURLY_VARS}&past_days=${pastDays}&forecast_days=${forecastDays}&timeformat=unixtime&timezone=auto`;
   const d = await getJson(url);
-  return (Array.isArray(d) ? d : [d]).map(parseHourly);
+  return (Array.isArray(d) ? d : [d]).map((x: any, i: number) => parseHourly(x, pts[i].k ?? 1));
 }
 
 export const MODELS = [
@@ -72,6 +73,7 @@ export async function fetchModels(p: Point): Promise<{ dates: string[]; byModel:
   const nd = dayDiff(d0, localParts(time[time.length - 1], off).date) + 1;
   const dates = Array.from({ length: nd }, (_, i) => new Date(Date.parse(d0) + i * 864e5).toISOString().slice(0, 10));
   const byModel: Record<string, (number | null)[]> = {};
+  const k = p.k ?? 1;
   for (const m of MODELS) {
     const P = d.hourly[`precipitation_${m.id}`], S = d.hourly[`snowfall_${m.id}`], T = d.hourly[`temperature_2m_${m.id}`];
     if (!P) continue;
@@ -79,7 +81,7 @@ export async function fetchModels(p: Point): Promise<{ dates: string[]; byModel:
     time.forEach((t, i) => {
       if (P[i] == null) return;
       const di = dayDiff(d0, localParts(t, off).date);
-      out[di] = (out[di] ?? 0) + hourSnow(P[i], S[i] ?? 0, T[i] ?? 0).cm;
+      out[di] = (out[di] ?? 0) + hourSnow(P[i] * k, (S[i] ?? 0) * k, T[i] ?? 0).cm;
     });
     if (out.some((v) => v != null)) byModel[m.id] = out;
   }
@@ -100,6 +102,7 @@ export async function fetchEnsemble(p: Point): Promise<{ dates: string[]; member
   const nd = dayDiff(d0, localParts(time[time.length - 1], off).date) + 1;
   const dates = Array.from({ length: nd }, (_, i) => new Date(Date.parse(d0) + i * 864e5).toISOString().slice(0, 10));
   const members: number[][] = [];
+  const k = p.k ?? 1;
   for (const key of Object.keys(d.hourly)) {
     if (!key.startsWith('precipitation')) continue;
     const suffix = key.slice('precipitation'.length);
@@ -110,7 +113,7 @@ export async function fetchEnsemble(p: Point): Promise<{ dates: string[]; member
     time.forEach((t, i) => {
       if (P[i] == null) return;
       valid++;
-      out[dayDiff(d0, localParts(t, off).date)] += hourSnow(P[i], S[i] ?? 0, T[i] ?? 0).cm;
+      out[dayDiff(d0, localParts(t, off).date)] += hourSnow(P[i] * k, (S[i] ?? 0) * k, T[i] ?? 0).cm;
     });
     if (valid > 24) members.push(out);
   }

@@ -1,6 +1,7 @@
 name: Build snow history
 
-# Fills in public/data/climate.json (weekly snow history for major resorts) a few batches a day,
+# Builds SNOTEL station corrections (calib.json), then fills in public/data/climate.json (weekly
+# snow history for major resorts) a few batches a day,
 # under Open-Meteo's free daily limit, and commits progress. Once every resort is current it does
 # nothing until a new winter ends (May), then rebuilds in the background.
 on:
@@ -26,16 +27,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: SNOTEL station corrections (quick once cached; refreshes each May)
+        run: npx tsx scripts/build-calibration.ts
+        timeout-minutes: 150
       - name: Download history (stops at the daily API limit)
         run: npx tsx scripts/build-climate.ts
         timeout-minutes: 320
       - name: Commit progress
         if: always()
         run: |
-          git diff --quiet public/data/climate.json && { echo "No changes"; exit 0; }
+          git add -N scripts/data 2>/dev/null || true
+          git diff --quiet -- public/data/climate.json public/data/calib.json scripts/data && { echo "No changes"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add public/data/climate.json
-          git commit -m "Update snow history"
+          git add public/data/climate.json public/data/calib.json scripts/data
+          git commit -m "Update snow history and station corrections"
           git pull --rebase
           git push

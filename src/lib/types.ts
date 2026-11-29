@@ -12,6 +12,10 @@ export interface Resort {
   web: string | null;
   km: number; // mapped downhill run km (size proxy)
   lifts: number;
+  // Precipitation correction from nearby SNOTEL stations (attached from calib.json at load; 1 = none)
+  k?: number; // for forecasts
+  kh?: number; // for snow history
+  cal?: CalibEntry; // the stations behind k / kh
 }
 
 /** Hourly weather series for one location (unix seconds, UTC). */
@@ -67,5 +71,14 @@ export interface ClimateEntry {
   tot: number; // average Nov–Apr total (cm)
   yrs: number;
   src?: string; // data source + winters that built it
+  k?: number; // station correction applied when it was built (missing = 1)
 }
+
+/** Per-resort precipitation correction from SNOTEL stations (scripts/build-calibration.ts). */
+export interface CalibEntry {
+  f: number; // multiply forecast precip by this
+  h: number; // multiply history (9 km ECMWF) precip by this
+  st: { n: string; km: number; elev: number; f: number | null; h: number | null }[]; // stations used (null = not enough data)
+}
+export interface Calib { built: number; winters: string; c: Record<string, CalibEntry> }
 export interface Climate { start: string; weeks: number; built: number; src?: string; c: Record<string, ClimateEntry> }
