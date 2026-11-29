@@ -37,12 +37,25 @@ const todo = resorts.filter((r) => !current(r));
 const fresh = () => resorts.filter(current).length;
 console.log(`${fresh()}/${resorts.length} up to date, ${todo.length} to go (winters ${SEASONS[0]}–${String(SEASONS[0] + 1).slice(2)} to ${LAST}–${String(LAST + 1).slice(2)})`);
 
+/** fetch that waits out network blips (connect timeouts, resets) instead of crashing the run. */
+async function fetchRetry(url: string): Promise<Response> {
+  for (let a = 0; ; a++) {
+    try {
+      return await fetch(url, { signal: AbortSignal.timeout(120_000) });
+    } catch (e) {
+      if (a >= 5) throw e;
+      console.log(`  network error (${(e as Error).message}), retrying in ${a + 1} min…`);
+      await new Promise((r) => setTimeout(r, 60_000 * (a + 1)));
+    }
+  }
+}
+
 async function fetchSeason(batch: Resort[], y: number) {
   const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${batch.map((r) => r.lat).join(',')}&longitude=${batch.map((r) => r.lon).join(',')}`
     + `&elevation=${batch.map((r) => Math.round(r.top ?? r.base ?? 0)).join(',')}`
     + `&start_date=${y}-11-01&end_date=${y + 1}-04-30&daily=snowfall_sum,precipitation_sum,temperature_2m_mean&timezone=auto&models=${MODEL}`;
   for (;;) {
-    const res = await fetch(url);
+    const res = await fetchRetry(url);
     if (res.ok) {
       const d = await res.json();
       return (Array.isArray(d) ? d : [d]) as any[];

@@ -42,9 +42,22 @@ mkdirSync('scripts/data', { recursive: true });
 let cache: Cache = existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, 'utf8')) : { winters: winterKey, st: {} };
 if (cache.winters !== winterKey) cache = { winters: winterKey, st: {} };
 
+/** fetch that waits out network blips (connect timeouts, resets) instead of crashing the run. */
+async function fetchRetry(url: string): Promise<Response> {
+  for (let a = 0; ; a++) {
+    try {
+      return await fetch(url, { signal: AbortSignal.timeout(120_000) });
+    } catch (e) {
+      if (a >= 5) throw e;
+      console.log(`  network error (${(e as Error).message}), retrying in ${a + 1} min…`);
+      await new Promise((r) => setTimeout(r, 60_000 * (a + 1)));
+    }
+  }
+}
+
 async function getJson(url: string): Promise<any> {
   for (let a = 0; ; a++) {
-    const res = await fetch(url);
+    const res = await fetchRetry(url);
     if (res.ok) return res.json();
     const body = await res.text();
     if (res.status === 429 && /daily/i.test(body)) throw new Error('DAILY_LIMIT');
