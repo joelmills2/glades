@@ -1,5 +1,6 @@
 // Builds public/data/climate.json: how much snow each major resort historically gets, week by week.
-// Source: Open-Meteo historical archive (ERA5 reanalysis), 10 seasons, Nov 1 → Apr 30.
+// Source: Open-Meteo historical archive, ECMWF IFS 9 km analysis (available from 2017), Nov 1 → Apr 30.
+// The coarser 25 km ERA5 reanalysis smooths mountains away, so we use only the 9 km years.
 //
 // The free API allows ~10k weighted calls/day, and each resort-season costs ~13, so this script is
 // RESUMABLE: it skips resorts already in climate.json, paces itself under the hourly limit, and
@@ -11,23 +12,32 @@ import { isMajor } from '../src/lib/resorts';
 
 
 const OUT = 'public/data/climate.json';
-const SEASONS = Array.from({ length: 10 }, (_, k) => 2015 + k); // season starting Nov of this year
+// Every complete winter since the 9 km data starts (2017–18). A winter counts once it's over (May 1).
+const now = new Date();
+const LAST = now.getUTCMonth() >= 4 ? now.getUTCFullYear() - 1 : now.getUTCFullYear() - 2;
+const SEASONS = Array.from({ length: LAST - 2017 + 1 }, (_, k) => 2017 + k); // season starting Nov of this year
+const MODEL = 'ecmwf_ifs';
 const WEEKS = 26; // Nov 1 + 26 weeks ≈ Apr 30
 const BATCH = 10;
-const PAUSE_MS = 105_000; // 10 locations × ~13 = ~130 weight/request → ~4.5k/hour
+const PAUSE_MS = 105_000; // 10 locations × ~13 = ~130 weight/request → ~4.5k/hour (limit 5k)
 const POW_CM = 15;
 
 const resorts: Resort[] = JSON.parse(readFileSync('public/data/resorts.json', 'utf8')).filter(isMajor);
 const climate: Climate = existsSync(OUT)
   ? JSON.parse(readFileSync(OUT, 'utf8'))
   : { start: '11-01', weeks: WEEKS, built: 0, c: {} };
-const todo = resorts.filter((r) => !climate.c[r.id]);
-console.log(`${Object.keys(climate.c).length}/${resorts.length} done, ${todo.length} to go`);
+// Each entry records which source and winters built it. When either changes (a new winter ends every
+// May), entries are rebuilt one batch at a time and the old ones stay visible until they're replaced.
+const key = `${MODEL}:${SEASONS[0]}-${SEASONS[SEASONS.length - 1]}`;
+climate.src = key;
+const todo = resorts.filter((r) => climate.c[r.id]?.src !== key);
+const fresh = () => resorts.filter((r) => climate.c[r.id]?.src === key).length;
+console.log(`${fresh()}/${resorts.length} up to date, ${todo.length} to go (winters ${SEASONS[0]}–${String(SEASONS[0] + 1).slice(2)} to ${LAST}–${String(LAST + 1).slice(2)})`);
 
 async function fetchSeason(batch: Resort[], y: number) {
   const url = `https://archive-api.open-meteo.com/v1/archive?latitude=${batch.map((r) => r.lat).join(',')}&longitude=${batch.map((r) => r.lon).join(',')}`
     + `&elevation=${batch.map((r) => Math.round(r.top ?? r.base ?? 0)).join(',')}`
-    + `&start_date=${y}-11-01&end_date=${y + 1}-04-30&daily=snowfall_sum,precipitation_sum,temperature_2m_mean&timezone=auto`;
+    + `&start_date=${y}-11-01&end_date=${y + 1}-04-30&daily=snowfall_sum,precipitation_sum,temperature_2m_mean&timezone=auto&models=${MODEL}`;
   for (;;) {
     const res = await fetch(url);
     if (res.ok) {
@@ -88,14 +98,14 @@ try {
       bySeason.push(await fetchSeason(batch, y));
       await new Promise((r) => setTimeout(r, PAUSE_MS));
     }
-    batch.forEach((r, j) => { climate.c[r.id] = summarize(bySeason.map((s) => s[j])); });
+    batch.forEach((r, j) => { climate.c[r.id] = { ...summarize(bySeason.map((s) => s[j])), src: key }; });
     save();
-    console.log(`${Object.keys(climate.c).length}/${resorts.length} — ${batch.map((r) => r.n).join(', ')}`);
+    console.log(`${fresh()}/${resorts.length} — ${batch.map((r) => r.n).join(', ')}`);
   }
   console.log('Climate done for all major resorts.');
 } catch (e) {
   save();
   if ((e as Error).message === 'DAILY_LIMIT') {
-    console.log(`Hit the daily API limit with ${Object.keys(climate.c).length}/${resorts.length} done. Rerun tomorrow to continue.`);
+    console.log(`Hit the daily API limit with ${fresh()}/${resorts.length} done. Rerun tomorrow to continue.`);
   } else throw e;
 }

@@ -66,5 +66,6 @@ export interface ClimateEntry {
   w: [number, number, number][]; // [avg cm/week, % of seasons with a ≥15 cm day, avg snowy days]
   tot: number; // average Nov–Apr total (cm)
   yrs: number;
+  src?: string; // data source + winters that built it
 }
-export interface Climate { start: string; weeks: number; built: number; c: Record<string, ClimateEntry> }
+export interface Climate { start: string; weeks: number; built: number; src?: string; c: Record<string, ClimateEntry> }

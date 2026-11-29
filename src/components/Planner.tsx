@@ -115,7 +115,7 @@ export function Planner() {
           <div className="row small">
             <label>Arrive <input type="date" value={hist[0]} min={today} onChange={(e) => setHist([e.target.value, e.target.value > hist[1] ? addDays(e.target.value, 3) : hist[1]])} /></label>
             <label>Leave <input type="date" value={hist[1]} min={hist[0]} onChange={(e) => setHist([hist[0], e.target.value])} /></label>
-            <span className="muted">Uses 10 winters of history for these dates.</span>
+            <span className="muted">Uses every winter since 2017–18 for these dates.</span>
           </div>
         )}
 

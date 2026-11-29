@@ -12,7 +12,7 @@ export function PassBadges({ id }: { id: string }) {
   if (!ps.length) return null;
   return (
     <span className="passes">
-      {ps.map((p: Pass) => <span key={p} className={'pass ' + p} title={`On the ${PASS_NAMES[p]} pass (2025–26; check before buying)`}>{PASS_NAMES[p]}</span>)}
+      {ps.map((p: Pass) => <span key={p} className={'pass ' + p} title={`On the ${PASS_NAMES[p]} pass (based on 2025–26 lists; check before buying)`}>{PASS_NAMES[p]}</span>)}
     </span>
   );
 }

@@ -1,4 +1,4 @@
-// Multi-resort pass membership for 2025–26, hand-curated from what we know of each pass's published list.
+// Multi-resort pass membership as of the 2025–26 lists, hand-curated from what we know of each pass's published list.
 // Passes change every season, so the UI always says "check before buying". Edit freely.
 export type Pass = 'epic' | 'ikon';
 

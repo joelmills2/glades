@@ -52,15 +52,15 @@ export const GLOSSARY = {
   },
   history: {
     title: 'Best weeks to go',
-    text: 'Average snowfall each week of the season over the last 10 winters, and how often that week had at least one 15 cm (6″) day. This comes from a global weather reanalysis that can be well off for a single mountain, high or low, so compare weeks and resorts with each other rather than trusting the totals.',
+    text: 'Average snowfall each week of the season over every winter since 2017–18, and how often that week had at least one 15 cm (6″) day. It comes from a 9 km weather model, not snow stakes. Which weeks are snowiest is fairly reliable, but totals can be well off for a single mountain: spot checks ran 30–50% low at big interior mountains like Big Sky and Powder Mountain and about 40% high at Whistler. Use it to pick weeks, and be careful comparing resorts.',
   },
   trip: {
     title: 'Trip links',
-    text: 'Pass info is our best knowledge for 2025–26, so check before buying. The airport is the nearest with scheduled flights (straight-line distance). Links open searches on other sites with your dates filled in; Glades doesn’t see or store any of it.',
+    text: 'Pass info is based on the 2025–26 lists and passes change every season, so check before buying. The airport is the nearest with scheduled flights (straight-line distance). Links open searches on other sites with your dates filled in; Glades doesn’t see or store any of it.',
   },
   planner: {
     title: 'How the planner ranks',
-    text: 'Forecast mode adds snow from the 2 days before your trip to the snow during it. History mode uses 10 winters of averages for those dates, so use it for trips weeks or months away.',
+    text: 'Forecast mode adds snow from the 2 days before your trip to the snow during it. History mode uses averages for those dates from every winter since 2017–18, so use it for trips weeks or months away.',
   },
 } satisfies Record<string, Term>;
 

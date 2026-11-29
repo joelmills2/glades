@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Climate, Resort, ResortWx, Summary, Units } from './lib/types';
 import { fetchHourly } from './lib/openmeteo';
 import { processHourly, scoreAll } from './lib/snow';
@@ -85,25 +85,37 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [airports, setAirports] = useState<Ctx['airports']>(null);
   const [climate, setClimate] = useState<Climate | null>(null);
 
+  // The summary is rebuilt every few hours in CI. Load it, and reload it when a long-open tab comes back.
+  const loadedAt = useRef(0);
+  const genRef = useRef(0);
+  const loadSummary = useCallback(async () => {
+    const base = import.meta.env.BASE_URL;
+    const sum: Summary | null = await fetch(`${base}data/summary.json`, { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    loadedAt.current = Date.now();
+    if (!sum) return;
+    for (const w of Object.values(sum.wx)) w.score = scoreAll(w);
+    if (genRef.current && sum.generated <= genRef.current) return; // nothing newer
+    genRef.current = sum.generated;
+    setWx((cur) => ({ ...cur, ...sum.wx }));
+    setGenerated(sum.generated);
+  }, []);
+
   useEffect(() => {
     const base = import.meta.env.BASE_URL;
-    Promise.all([
-      fetch(`${base}data/resorts.json`).then((r) => r.json()),
-      fetch(`${base}data/summary.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    ])
-      .then(([rs, sum]: [Resort[], Summary | null]) => {
-        setResorts(rs);
-        if (sum) {
-          for (const w of Object.values(sum.wx)) w.score = scoreAll(w);
-          setWx(sum.wx); setGenerated(sum.generated);
-        }
-      })
+    Promise.all([fetch(`${base}data/resorts.json`).then((r) => r.json()), loadSummary()])
+      .then(([rs]: [Resort[], void]) => setResorts(rs))
       .catch((e) => setError(String(e)))
       .finally(() => setLoading(false));
     // extras load after the essentials
     fetch(`${base}data/airports.json`).then((r) => (r.ok ? r.json() : null)).then(setAirports).catch(() => {});
     fetch(`${base}data/climate.json`).then((r) => (r.ok ? r.json() : null)).then(setClimate).catch(() => {});
-  }, []);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && Date.now() - loadedAt.current > 30 * 60_000) loadSummary();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [loadSummary]);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
 
@@ -171,6 +183,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [byId],
   );
+
+  // If the scheduled summary is more than 2 hours old (or missing), pull live forecasts for favorites.
+  const autoRefreshed = useRef(false);
+  useEffect(() => {
+    if (loading || !resorts.length || autoRefreshed.current) return;
+    autoRefreshed.current = true;
+    const stale = !generated || Date.now() / 1000 - generated > 2 * 3600;
+    if (stale && favorites.length) refresh(favorites.slice(0, 80)).catch(() => {});
+  }, [loading, resorts, generated, favorites, refresh]);
 
   const value: Ctx = {
     resorts, byId, wx, generated, loading, error,
