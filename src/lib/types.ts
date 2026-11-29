@@ -12,10 +12,9 @@ export interface Resort {
   web: string | null;
   km: number; // mapped downhill run km (size proxy)
   lifts: number;
-  // Precipitation correction from nearby SNOTEL stations (attached from calib.json at load; 1 = none)
-  k?: number; // for forecasts
-  kh?: number; // for snow history
-  cal?: CalibEntry; // the stations behind k / kh
+  // Forecast precipitation correction from nearby SNOTEL stations (attached from calib.json at load)
+  k?: number; // 1 = none
+  cal?: CalibEntry; // the stations behind k
 }
 
 /** Hourly weather series for one location (unix seconds, UTC). */
@@ -59,7 +58,8 @@ export interface ResortWx {
 }
 
 export interface Summary {
-  generated: number;
+  generated: number; // last run (major resorts refresh every run)
+  full?: number; // last run that refreshed every area
   wx: Record<string, ResortWx>;
 }
 
@@ -70,15 +70,14 @@ export interface ClimateEntry {
   w: [number, number, number][]; // [avg cm/week, % of seasons with a ≥15 cm day, avg snowy days]
   tot: number; // average Nov–Apr total (cm)
   yrs: number;
-  src?: string; // data source + winters that built it
-  k?: number; // station correction applied when it was built (missing = 1)
+  src?: 'station' | 'model'; // measured at a SNOTEL station, or the 9 km weather model (older entries: unset)
+  st?: { n: string; km: number; elev: number }; // the station, when src is 'station' (elev in m)
 }
 
 /** Per-resort precipitation correction from SNOTEL stations (scripts/build-calibration.ts). */
 export interface CalibEntry {
   f: number; // multiply forecast precip by this
-  h: number; // multiply history (9 km ECMWF) precip by this
-  st: { n: string; km: number; elev: number; f: number | null; h: number | null }[]; // stations used (null = not enough data)
+  st: { n: string; km: number; elev: number; f: number }[]; // stations used
 }
 export interface Calib { built: number; winters: string; c: Record<string, CalibEntry> }
 export interface Climate { start: string; weeks: number; built: number; src?: string; c: Record<string, ClimateEntry> }

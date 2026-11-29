@@ -33,6 +33,7 @@ interface Ctx {
   byId: Map<string, Resort>;
   wx: Record<string, ResortWx>;
   generated: number | null;
+  fullAt: number | null;
   loading: boolean;
   error: string | null;
   units: Units; setUnits: (u: Units) => void;
@@ -70,6 +71,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [resorts, setResorts] = useState<Resort[]>([]);
   const [wx, setWx] = useState<Record<string, ResortWx>>({});
   const [generated, setGenerated] = useState<number | null>(null);
+  const [fullAt, setFullAt] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [units, setUnitsS] = useState<Units>(() => load('units', 'imperial'));
@@ -100,6 +102,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     genRef.current = sum.generated;
     setWx((cur) => ({ ...cur, ...sum.wx }));
     setGenerated(sum.generated);
+    setFullAt(sum.full ?? sum.generated);
   }, []);
 
   useEffect(() => {
@@ -199,7 +202,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [loading, resorts, generated, favorites, refresh]);
 
   const value: Ctx = {
-    resorts, byId, wx, generated, loading, error,
+    resorts, byId, wx, generated, fullAt, loading, error,
     units, setUnits, theme, setTheme, view, setView, timeframe, setTimeframe, showAll, setShowAll,
     favorites, toggleFavorite, selected, select: setSelected, me, locate, refresh, refreshing, updateWx, help, openHelp, airports, climate,
   };

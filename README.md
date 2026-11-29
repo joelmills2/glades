@@ -16,8 +16,10 @@ npm run dev
 
 - `scripts/build-resorts.ts` builds `public/data/resorts.json` from OpenSkiMap (committed; rerun occasionally).
 - `scripts/build-summary.ts` builds `public/data/summary.json` from Open-Meteo (gitignored; CI regenerates it every 6 hours). `npm run summary`
-- `scripts/build-climate.ts` builds `public/data/climate.json`, weekly snow history from every winter since 2017–18 (9 km ECMWF analysis) for major resorts (committed). It's resumable because of free-API daily limits. The daily `climate.yml` workflow runs it and commits progress, so don't run it locally at the same time.
-- `scripts/build-calibration.ts` builds `public/data/calib.json`: per-resort precipitation corrections from SNOTEL stations within 15 km (US only). It compares two winters of measured precipitation with the 9 km analysis (for history) and with the live blend's day-ahead forecasts (Open-Meteo previous-runs API, for forecasts). Station results are cached in `scripts/data/`. Also run daily by `climate.yml`.
+- `scripts/build-climate.ts` builds `public/data/climate.json`, weekly snow history for major resorts from every winter since 2017–18. Western US resorts with a SNOTEL station within 15 km use the station's measured precipitation (free, no quota); the rest use the 9 km ECMWF analysis from Open-Meteo. Raw daily data is cached in `scripts/data/climate/`, so nothing is downloaded twice.
+- `scripts/build-calibration.ts` builds `public/data/calib.json`: forecast corrections for US resorts from SNOTEL stations, comparing two winters of measured precipitation with the forecast blend's day-ahead predictions (Open-Meteo previous-runs API). Station results are cached in `scripts/data/snotel-cache.json`.
+- Both share an Open-Meteo budget (`scripts/data/usage.json`: 5,000 calls/day, 2,000 per step per run) and run twice a day in `climate.yml`, which commits their progress. Don't run them locally at the same time, or the commits will conflict.
+- Forecasts (`build-summary.ts`, in `deploy.yml` every 3 hours) refresh major resorts every run and all areas at 00 and 12 UTC, carrying forward the rest from the live site. That's about 4,300 Open-Meteo calls a day.
 - `scripts/build-airports.ts` builds `public/data/airports.json` from OurAirports (committed). `npm run airports`
 - Epic/Ikon membership is hand-curated in `src/lib/passes.ts`.
 - Snow math lives in `src/lib/snow.ts` and is shared by the pipeline and the browser.

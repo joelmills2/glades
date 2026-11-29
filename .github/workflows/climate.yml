@@ -1,12 +1,12 @@
 name: Build snow history
 
-# Builds SNOTEL station corrections (calib.json), then fills in public/data/climate.json (weekly
-# snow history for major resorts) a few batches a day,
-# under Open-Meteo's free daily limit, and commits progress. Once every resort is current it does
-# nothing until a new winter ends (May), then rebuilds in the background.
+# Builds SNOTEL forecast corrections (calib.json) and weekly snow history (climate.json), then
+# commits progress. Station data is free; Open-Meteo use is capped at 5,000 calls/day (2,000 per
+# step per run) via scripts/data/usage.json, so each run takes minutes. Raw data is cached in scripts/data,
+# so once everything is current a run does almost nothing until a new winter ends (May).
 on:
   schedule:
-    - cron: '5 7 * * *' # daily, quiet hours for North America
+    - cron: '5 7,19 * * *' # twice a day
   workflow_dispatch:
 
 permissions:
@@ -19,7 +19,7 @@ concurrency:
 jobs:
   climate:
     runs-on: ubuntu-latest
-    timeout-minutes: 340
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -27,16 +27,19 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: SNOTEL station corrections (quick once cached; refreshes each May)
+      - name: SNOTEL forecast corrections
         run: npx tsx scripts/build-calibration.ts
-        timeout-minutes: 150
-      - name: Download history (stops at the daily API limit)
+        timeout-minutes: 25
+        env: { OM_DAILY_CAP: 5000, OM_RUN_CAP: 2000 }
+      - name: Snow history (stations, then the 9 km model)
+        if: always()
         run: npx tsx scripts/build-climate.ts
-        timeout-minutes: 320
+        timeout-minutes: 25
+        env: { OM_DAILY_CAP: 5000, OM_RUN_CAP: 2000 }
       - name: Commit progress
         if: always()
         run: |
-          git add -N scripts/data 2>/dev/null || true
+          git add -N scripts/data public/data/calib.json 2>/dev/null || true
           git diff --quiet -- public/data/climate.json public/data/calib.json scripts/data && { echo "No changes"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"

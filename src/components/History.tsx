@@ -38,7 +38,13 @@ export function BestWeeks({ id }: { id: string }) {
         ))}
       </div>
       <div className="weeks-axis small muted"><span>Nov</span><span>Dec</span><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span></div>
-      <p className="small muted">Average Nov–Apr: ~{snowStr(c.tot, units)} over {c.yrs} winters (modeled, so the total can be well off; the pattern of weeks is more reliable). Outlined weeks are the best; the underline marks this week.</p>
+      <p className="small muted">
+        Average Nov–Apr: ~{snowStr(c.tot, units)} over {c.yrs} winters
+        {c.src === 'station'
+          ? ` (from precipitation measured at the ${c.st?.n} snow station)`
+          : ' (modeled, so the total can be well off; the pattern of weeks is more reliable)'}
+        . Outlined weeks are the best; the underline marks this week.
+      </p>
     </section>
   );
 }

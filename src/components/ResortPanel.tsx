@@ -296,25 +296,35 @@ export { todayIndex };
 
 const pctStr = (k: number) => (Math.abs(k - 1) < 0.03 ? 'no change' : `${k > 1 ? '+' : '−'}${Math.round(Math.abs(k - 1) * 100)}%`);
 
-/** Which snow stations corrected this resort's numbers, and by how much. */
+/** Where this resort's forecast correction and snow history come from. */
 function StationCheck({ resort }: { resort: Resort }) {
-  const { units } = useApp();
+  const { units, climate } = useApp();
   const c = resort.cal;
+  const h = climate?.c[resort.id];
+  const none = resort.c === 'US' ? 'no SNOTEL station within 15 km' : 'no snow stations in our data for this country';
   return (
     <section>
       <h4>Snow station check <Info id="calib" /></h4>
-      {c ? (
-        <>
-          <p className="small">
-            Forecast snow <b>{pctStr(c.f)}</b> · history <b>{pctStr(c.h)}</b>, matched to measured precipitation at{' '}
+      <p className="small">
+        <b>Forecast:</b>{' '}
+        {c ? (
+          <>
+            snow {pctStr(c.f) === 'no change' ? 'unchanged' : <b>{pctStr(c.f)}</b>}, matched to what{' '}
             {c.st.map((s, i) => (
-              <span key={s.n}>{i > 0 && ' and '}<b>{s.n}</b> <span className="muted">({s.km} km away, {elevStr(s.elev, units)})</span></span>
-            ))}.
-          </p>
-        </>
-      ) : (
-        <p className="small muted">
-          {resort.c === 'US' ? 'No SNOTEL station within 15 km' : 'No snow stations in our data for this country'}, so these are the weather models’ numbers, uncorrected.
+              <span key={s.n}>{i > 0 && ' and '}<b>{s.n}</b> <span className="muted">({s.km} km, {elevStr(s.elev, units)})</span></span>
+            ))}{' '}
+            measured over the last two winters.
+          </>
+        ) : (
+          <span className="muted">weather models, uncorrected ({none}).</span>
+        )}
+      </p>
+      {h && (
+        <p className="small">
+          <b>History:</b>{' '}
+          {h.src === 'station'
+            ? <>measured at the <b>{h.st?.n}</b> station{h.st && <span className="muted"> ({h.st.km} km, {elevStr(h.st.elev, units)})</span>}, with its temperature adjusted to the summit.</>
+            : <span className="muted">9 km weather model, uncorrected.</span>}
         </p>
       )}
     </section>

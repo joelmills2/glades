@@ -28,7 +28,7 @@ type Overlay = 'none' | 'forecast' | 'depth';
 const colorExpr = (prop: string): any => ['interpolate', ['linear'], ['get', prop], ...SNOW_STOPS.flat()];
 
 export function MapView() {
-  const { resorts, wx, timeframe, setTimeframe, units, theme, select, selected, byId, refresh, refreshing, favorites, generated, locate, showAll, setShowAll } = useApp();
+  const { resorts, wx, timeframe, setTimeframe, units, theme, select, selected, byId, refresh, refreshing, favorites, generated, fullAt, locate, showAll, setShowAll } = useApp();
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
   const [ready, setReady] = useState(0);
@@ -277,7 +277,12 @@ export function MapView() {
             </button>
             <button className="btn ghost" onClick={onNearMe} title="Center on my location"><Icon name="locate" /> Near me</button>
           </div>
-          {generated && <div className="muted small">Map data updated {ago(generated)}</div>}
+          {generated && (
+            <div className="muted small">
+              Updated {ago(generated)}
+              {fullAt && generated - fullAt > 3600 && <> · smaller areas {ago(fullAt)}</>}
+            </div>
+          )}
         </div>
 
         <div className="card mini">

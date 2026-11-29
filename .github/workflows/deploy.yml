@@ -4,9 +4,10 @@ on:
   push:
     branches: [main]
   schedule:
-    # Every 4 hours. Each run costs ~1,300 of Open-Meteo's 10,000 free daily calls
-    # (784 areas × 23 days), so 6 runs/day leaves room for pushes and manual runs.
-    - cron: '41 */4 * * *'
+    # Every 3 hours. Major resorts (172) refresh every run (~280 Open-Meteo calls); all 784 areas
+    # refresh at 00 and 12 UTC (~1,300). About 4,300 calls/day, leaving room in the free 10,000
+    # for the snow-history job (capped at 5,000/day).
+    - cron: '41 */3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -28,8 +29,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Fetch forecasts for every ski area
+      - name: Fetch forecasts (carries forward the rest from the live site)
         run: npx tsx scripts/build-summary.ts
+        env:
+          PREV_SUMMARY_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/summary.json
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
