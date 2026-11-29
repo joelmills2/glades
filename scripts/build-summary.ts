@@ -48,8 +48,9 @@ async function fetchBatch(batch: Resort[]) {
 for (let i = 0; i < todo.length; i += BATCH) {
   const batch = todo.slice(i, i + BATCH);
   try {
+    const t0 = Date.now();
     await fetchBatch(batch);
-    console.log(`${Math.min(i + BATCH, todo.length)}/${todo.length}`);
+    console.log(`${Math.min(i + BATCH, todo.length)}/${todo.length} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
   } catch (e) {
     failed.push(...batch);
     console.warn(`batch ${i} failed:`, (e as Error).message);

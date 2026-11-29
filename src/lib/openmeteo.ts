@@ -12,14 +12,18 @@ export interface HourlyResult { hourly: Hourly; off: number; tz: string }
 
 const fmt = (x: number) => x.toFixed(4);
 
-async function getJson(url: string, tries = 3): Promise<any> {
+async function getJson(url: string, tries = 4): Promise<any> {
   for (let a = 0; ; a++) {
     const res = await fetch(url);
     if (res.ok) return res.json();
+    const body = await res.text();
     if (a >= tries - 1 || (res.status !== 429 && res.status < 500)) {
-      throw new Error(`Open-Meteo ${res.status}: ${(await res.text()).slice(0, 200)}`);
+      throw new Error(`Open-Meteo ${res.status}: ${body.slice(0, 200)}`);
     }
-    await new Promise((r) => setTimeout(r, 5000 * (a + 1)));
+    // A shared IP (e.g. GitHub's runners) can hit the per-minute limit; it clears within a minute
+    const wait = res.status === 429 ? 20_000 * (a + 1) : 5000 * (a + 1);
+    console.warn(`Open-Meteo ${res.status} (${body.slice(0, 60)}), retrying in ${wait / 1000}s`);
+    await new Promise((r) => setTimeout(r, wait));
   }
 }
 

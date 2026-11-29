@@ -20,8 +20,9 @@ export async function fetchRetry(url: string, tries = 6): Promise<Response> {
       return await fetch(url, { signal: AbortSignal.timeout(120_000) });
     } catch (e) {
       if (a >= tries - 1) throw e;
-      console.log(`  network error (${(e as Error).message}), retrying in ${a + 1} min…`);
-      await sleep(60_000 * (a + 1));
+      const wait = [15, 30, 60, 120, 240][a] ?? 240; // connect blips from shared CI networks usually clear fast
+      console.log(`  network error (${(e as Error).message}), retrying in ${wait}s…`);
+      await sleep(wait * 1000);
     }
   }
 }
