@@ -1,0 +1,70 @@
+/** A ski area, compacted from OpenSkiMap at build time. */
+export interface Resort {
+  id: string; // url-safe slug, unique
+  n: string; // name
+  r: string; // region code, e.g. "US-UT"
+  rn: string; // region name, e.g. "Utah"
+  c: string; // country code
+  lat: number;
+  lon: number;
+  top: number | null; // summit elevation (m)
+  base: number | null; // base elevation (m)
+  web: string | null;
+  km: number; // mapped downhill run km (size proxy)
+  lifts: number;
+}
+
+/** Hourly weather series for one location (unix seconds, UTC). */
+export interface Hourly {
+  time: number[];
+  temp: number[]; // °C
+  precip: number[]; // mm water
+  snowfall: number[]; // cm, Open-Meteo's fixed ~7:1 conversion
+  wind: number[]; // km/h
+  gust: number[]; // km/h
+  fl: (number | null)[]; // freezing level (m)
+  depth: (number | null)[]; // snow depth (m)
+}
+
+export interface Storm {
+  s: number; // start unix
+  e: number; // end unix
+  cm: number; // Glades snow estimate (cm)
+  slr: number; // average snow:liquid ratio
+  rain: number; // mm rain during storm
+}
+
+/** Processed, compact per-resort weather. Arrays are indexed by local day starting at d0. */
+export interface ResortWx {
+  d0: string; // first local date YYYY-MM-DD
+  off: number; // UTC offset seconds
+  upd: number; // unix seconds when fetched
+  snow: number[]; // cm per local day (Glades SLR)
+  on: number[]; // overnight cm (prev 16:00 -> 09:00) credited to day
+  rain: number[]; // mm
+  tmax: number[];
+  tmin: number[];
+  gust: number[]; // max lift-hours gust km/h
+  slr: number[]; // snow-weighted SLR (0 if no snow)
+  sl: (number | null)[]; // snow level (m) during precip, null if dry
+  n24?: number[]; // new snow in the 24h before 9am (older summaries may lack it)
+  fr: number[]; // fresh snow credited to the ski day (48h before 9am + half of daytime)
+  dep: (number | null)[]; // modeled snow depth at 9am (cm)
+  score: number[]; // 0-10 ski-day score
+  storms: Storm[];
+}
+
+export interface Summary {
+  generated: number;
+  wx: Record<string, ResortWx>;
+}
+
+export type Units = 'imperial' | 'metric';
+
+/** Historical (10-season) weekly snow stats per major resort. Week 0 starts Nov 1. */
+export interface ClimateEntry {
+  w: [number, number, number][]; // [avg cm/week, % of seasons with a ≥15 cm day, avg snowy days]
+  tot: number; // average Nov–Apr total (cm)
+  yrs: number;
+}
+export interface Climate { start: string; weeks: number; built: number; c: Record<string, ClimateEntry> }

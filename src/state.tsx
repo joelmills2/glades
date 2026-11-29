@@ -1,0 +1,181 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { Climate, Resort, ResortWx, Summary, Units } from './lib/types';
+import { fetchHourly } from './lib/openmeteo';
+import { processHourly, scoreAll } from './lib/snow';
+
+export type View = 'map' | 'board' | 'plan';
+export type Theme = 'bluebird' | 'storm' | 'topo';
+export type Timeframe = 'pow' | 'past72' | 'next3' | 'next7' | 'next14';
+
+export const TIMEFRAMES: { id: Timeframe; label: string }[] = [
+  { id: 'pow', label: 'Pow today' },
+  { id: 'past72', label: 'Past 72h' },
+  { id: 'next3', label: 'Next 3d' },
+  { id: 'next7', label: 'Next 7d' },
+  { id: 'next14', label: 'Next 14d' },
+];
+
+function load<T>(key: string, fallback: T): T {
+  try {
+    const v = localStorage.getItem('glades.' + key);
+    return v ? (JSON.parse(v) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+function save(key: string, v: unknown) {
+  try { localStorage.setItem('glades.' + key, JSON.stringify(v)); } catch { /* private mode */ }
+}
+
+interface Ctx {
+  resorts: Resort[];
+  byId: Map<string, Resort>;
+  wx: Record<string, ResortWx>;
+  generated: number | null;
+  loading: boolean;
+  error: string | null;
+  units: Units; setUnits: (u: Units) => void;
+  theme: Theme; setTheme: (t: Theme) => void;
+  view: View; setView: (v: View) => void;
+  timeframe: Timeframe; setTimeframe: (t: Timeframe) => void;
+  showAll: boolean; setShowAll: (v: boolean) => void;
+  favorites: string[]; toggleFavorite: (id: string) => void;
+  selected: string | null; select: (id: string | null) => void;
+  me: { lat: number; lon: number } | null; locate: () => Promise<{ lat: number; lon: number } | null>;
+  refresh: (ids: string[]) => Promise<void>;
+  refreshing: boolean;
+  updateWx: (id: string, w: ResortWx) => void;
+  help: string | null; openHelp: (id: string | null) => void;
+  airports: Record<string, [string, string, number][]> | null;
+  climate: Climate | null;
+}
+
+const AppCtx = createContext<Ctx | null>(null);
+export const useApp = () => {
+  const c = useContext(AppCtx);
+  if (!c) throw new Error('useApp outside provider');
+  return c;
+};
+
+function parseHash(): { view: View; selected: string | null } {
+  const h = location.hash.replace(/^#\/?/, '');
+  const [a, b] = h.split('/');
+  if (a === 'r' && b) return { view: (load<View>('view', 'map')), selected: decodeURIComponent(b) };
+  if (a === 'board' || a === 'plan' || a === 'map') return { view: a, selected: null };
+  return { view: 'map', selected: null };
+}
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [resorts, setResorts] = useState<Resort[]>([]);
+  const [wx, setWx] = useState<Record<string, ResortWx>>({});
+  const [generated, setGenerated] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [units, setUnitsS] = useState<Units>(() => load('units', 'imperial'));
+  const [theme, setThemeS] = useState<Theme>(() => load('theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'storm' : 'bluebird'));
+  const initial = useMemo(parseHash, []);
+  const [view, setViewS] = useState<View>(initial.view);
+  const [selected, setSelected] = useState<string | null>(initial.selected);
+  const [timeframe, setTimeframeS] = useState<Timeframe>(() => load('timeframe', 'past72'));
+  const [favorites, setFavorites] = useState<string[]>(() => load('favorites', []));
+  const [showAll, setShowAllS] = useState<boolean>(() => load('showAll', false));
+  const [me, setMe] = useState<{ lat: number; lon: number } | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [help, openHelp] = useState<string | null>(null);
+  const [airports, setAirports] = useState<Ctx['airports']>(null);
+  const [climate, setClimate] = useState<Climate | null>(null);
+
+  useEffect(() => {
+    const base = import.meta.env.BASE_URL;
+    Promise.all([
+      fetch(`${base}data/resorts.json`).then((r) => r.json()),
+      fetch(`${base}data/summary.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ])
+      .then(([rs, sum]: [Resort[], Summary | null]) => {
+        setResorts(rs);
+        if (sum) {
+          for (const w of Object.values(sum.wx)) w.score = scoreAll(w);
+          setWx(sum.wx); setGenerated(sum.generated);
+        }
+      })
+      .catch((e) => setError(String(e)))
+      .finally(() => setLoading(false));
+    // extras load after the essentials
+    fetch(`${base}data/airports.json`).then((r) => (r.ok ? r.json() : null)).then(setAirports).catch(() => {});
+    fetch(`${base}data/climate.json`).then((r) => (r.ok ? r.json() : null)).then(setClimate).catch(() => {});
+  }, []);
+
+  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+
+  // follow links like #/plan or #/r/alta pasted or clicked while the app is open
+  useEffect(() => {
+    const onHash = () => {
+      const p = parseHash();
+      setSelected(p.selected);
+      if (!p.selected) setViewS(p.view);
+    };
+    addEventListener('hashchange', onHash);
+    return () => removeEventListener('hashchange', onHash);
+  }, []);
+
+  // keep the URL hash in sync so resort links can be shared
+  useEffect(() => {
+    const h = selected ? `#/r/${encodeURIComponent(selected)}` : `#/${view}`;
+    if (location.hash !== h) history.replaceState(null, '', h);
+  }, [view, selected]);
+
+  const byId = useMemo(() => new Map(resorts.map((r) => [r.id, r])), [resorts]);
+
+  const setUnits = (u: Units) => { setUnitsS(u); save('units', u); };
+  const setTheme = (t: Theme) => { setThemeS(t); save('theme', t); };
+  const setView = (v: View) => { setViewS(v); save('view', v); };
+  const setTimeframe = (t: Timeframe) => { setTimeframeS(t); save('timeframe', t); };
+  const setShowAll = (v: boolean) => { setShowAllS(v); save('showAll', v); };
+  const toggleFavorite = (id: string) =>
+    setFavorites((f) => {
+      const n = f.includes(id) ? f.filter((x) => x !== id) : [...f, id];
+      save('favorites', n);
+      return n;
+    });
+
+  const locate = useCallback(
+    () =>
+      new Promise<{ lat: number; lon: number } | null>((resolve) => {
+        if (!navigator.geolocation) return resolve(null);
+        navigator.geolocation.getCurrentPosition(
+          (p) => { const v = { lat: p.coords.latitude, lon: p.coords.longitude }; setMe(v); resolve(v); },
+          () => resolve(null),
+          { timeout: 10000, maximumAge: 600000 },
+        );
+      }),
+    [],
+  );
+
+  const updateWx = useCallback((id: string, w: ResortWx) => setWx((cur) => ({ ...cur, [id]: w })), []);
+
+  const refresh = useCallback(
+    async (ids: string[]) => {
+      setRefreshing(true);
+      try {
+        const list = ids.map((id) => byId.get(id)).filter(Boolean) as Resort[];
+        for (let i = 0; i < list.length; i += 40) {
+          const b = list.slice(i, i + 40);
+          const res = await fetchHourly(b.map((r) => ({ lat: r.lat, lon: r.lon, elev: r.top ?? r.base })));
+          const upd: Record<string, ResortWx> = {};
+          res.forEach((x, j) => { upd[b[j].id] = processHourly(x.hourly, x.off); });
+          setWx((cur) => ({ ...cur, ...upd }));
+        }
+      } finally {
+        setRefreshing(false);
+      }
+    },
+    [byId],
+  );
+
+  const value: Ctx = {
+    resorts, byId, wx, generated, loading, error,
+    units, setUnits, theme, setTheme, view, setView, timeframe, setTimeframe, showAll, setShowAll,
+    favorites, toggleFavorite, selected, select: setSelected, me, locate, refresh, refreshing, updateWx, help, openHelp, airports, climate,
+  };
+  return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
+}
