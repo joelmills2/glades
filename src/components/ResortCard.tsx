@@ -4,6 +4,7 @@ import { addDays, powMeter, windows } from '../lib/snow';
 import { PowBar } from './PowMeter';
 import { Icon } from './Icon';
 import { PassBadges } from './TripLinks';
+import { OpenLine } from './OpenStatus';
 import { snowColor } from '../lib/colors';
 import { dayLabel, localTimeLabel, snowStr } from '../lib/units';
 
@@ -42,6 +43,7 @@ export function ResortCard({ r, extra }: { r: Resort; extra?: React.ReactNode })
         <div><div className="small muted">Pow today</div><b>{pow.value}</b> <span className="small muted">{pow.tier}</span></div>
       </div>
       <PowBar value={pow.value} />
+      <OpenLine id={r.id} />
       <div className="spark" aria-hidden>
         {spark.map((i) => (
           <div key={i} className={'sb' + (i === t ? ' today' : '') + (i < t ? ' past' : '')} title={`${dayLabel(addDays(wx.d0, i))}: ${snowStr(wx.snow[i], units)}`}>

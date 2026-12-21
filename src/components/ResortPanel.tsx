@@ -12,6 +12,7 @@ import { Icon } from './Icon';
 import { PassBadges, TripLinks } from './TripLinks';
 import { BestWeeks } from './History';
 import { pointOf } from '../lib/resorts';
+import { OpenStatus } from './OpenStatus';
 
 interface Live { summit: { h: Hourly; off: number; wx: ResortWx }; base: ResortWx | null; at: number }
 const cache = new Map<string, { live?: Live; ens?: Ens; models?: Awaited<ReturnType<typeof fetchModels>> }>();
@@ -143,6 +144,8 @@ function Body({ resort, wx, live, ens, models }: { resort: Resort; wx: ResortWx;
   return (
     <>
       <Glance wx={wx} ranges={ensStats} rainDays={rainRisk.map((i) => dayLabel(addDays(wx.d0, i)))} />
+
+      <OpenStatus id={resort.id} />
 
       <section>
         <h3>Next two weeks <Info id="strip" /></h3>

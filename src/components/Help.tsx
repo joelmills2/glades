@@ -46,7 +46,7 @@ const ORDER: { head: string; ids: TermId[] }[] = [
   { head: 'Snow numbers', ids: ['new72', 'next', 'snowpack', 'strip', 'storms'] },
   { head: 'Charts', ids: ['timeline', 'odds', 'snowlevel'] },
   { head: 'Planning', ids: ['map', 'planner', 'history', 'trip'] },
-  { head: 'Data', ids: ['calib'] },
+  { head: 'Data', ids: ['open', 'calib'] },
 ];
 
 export function HelpModal() {

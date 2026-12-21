@@ -389,3 +389,24 @@ button { cursor: pointer; }
 .icon-btn.fav { color: #d9a400; border-color: #d9a400; }
 .empty-icon { color: #d9a400; }
 .mini { box-shadow: var(--shadow-float); }
+
+/* Open now: how much of the mountain is running, from the resort's own feed */
+.open-line { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; }
+.open-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); flex: none; }
+.open-line.closed { color: var(--muted); }
+.open-line.closed .open-dot { background: var(--past-bar); }
+.open-top { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.open-big { font-family: var(--font-head); font-weight: 700; font-size: 2.4rem; line-height: 1; color: var(--good); }
+.open-big span { font-size: 1.3rem; }
+.open-big.closed { color: var(--muted); font-size: 1.8rem; }
+.open-big .small { font-family: var(--font-body); font-weight: 400; font-size: 0.8rem; margin-top: 4px; }
+.open-nums { display: grid; gap: 2px; }
+.open-diff { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px 14px; margin: 10px 0 6px; }
+.od { display: flex; align-items: center; gap: 6px; }
+.od-bar { flex: 1; height: 6px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+.od-bar > span { display: block; height: 100%; background: var(--good); }
+.diff-ico { width: 12px; height: 12px; flex: none; display: inline-block; }
+.diff-ico.green { border-radius: 50%; background: #2f9e57; }
+.diff-ico.blue { background: #1f6fd1; }
+.diff-ico.black, .diff-ico.dbl { background: var(--text); transform: rotate(45deg) scale(0.8); }
+.diff-ico.dbl { box-shadow: 9px -9px 0 0 var(--text); margin-right: 8px; transform: rotate(45deg) scale(0.62); }

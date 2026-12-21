@@ -33,6 +33,11 @@ jobs:
         run: npx tsx scripts/build-summary.ts
         env:
           PREV_SUMMARY_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/summary.json
+      - name: Open-terrain status from the resorts' own feeds (free, a few seconds)
+        run: npx tsx scripts/build-status.ts
+        continue-on-error: true
+        env:
+          PREV_STATUS_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/status.json
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:

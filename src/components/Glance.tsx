@@ -5,6 +5,7 @@ import { bestDay, confidenceFor, dayScore, labelFor, powMeter, windows } from '.
 import { PowGauge } from './PowMeter';
 import { Info } from './Help';
 import { PassBadges } from './TripLinks';
+import { OpenLine } from './OpenStatus';
 import type { TermId } from '../lib/glossary';
 import { LABEL_COLORS } from '../lib/colors';
 import { dayLabel, elevStr, localTimeLabel, snowStr } from '../lib/units';
@@ -102,6 +103,7 @@ export function QuickCard({ resort, onClose }: { resort: Resort; onClose: () => 
           <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
         </div>
       </div>
+      <OpenLine id={resort.id} />
       {w ? <Glance wx={w} /> : <div className="small muted">No forecast loaded yet. Open the full forecast to fetch it.</div>}
       <button className="btn full" onClick={() => { select(resort.id); onClose(); }}>Full forecast →</button>
     </div>

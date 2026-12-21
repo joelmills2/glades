@@ -92,3 +92,16 @@ export interface SlrEntry {
   km: number; // distance to the nearest one
 }
 export interface Slr { built: number; winters: string; c: Record<string, SlrEntry> }
+
+/** How much of a mountain is open, from the resort's own lift and trail feed (scripts/build-status.ts). */
+export interface StatusEntry {
+  t: number; // unix when we read the feed
+  rep?: number; // unix when the resort last updated its report, if the feed says
+  lo: number; lt: number; // lifts open, on hold or scheduled to run today / total
+  ro: number; rt: number; // runs open / total
+  ao?: number; at?: number; // acres open / total, when given
+  d?: [number, number][]; // [open, total] runs: green, blue, black, double black
+  of?: string; // set when one feed covers a bigger resort than this area alone
+  src: string; // which feed
+}
+export interface Status { built: number; s: Record<string, StatusEntry> }

@@ -54,6 +54,10 @@ export const GLOSSARY = {
     title: 'Best weeks to go',
     text: 'Average snowfall each week of the season over every winter since 2017–18, and how often that week had at least one 15 cm (6″) day. For 72 western US resorts it comes from a SNOTEL snow station at or near the mountain: measured daily precipitation, with temperature adjusted to the summit to tell snow from rain. Those mostly land within 25% of the resorts’ published averages. Everywhere else it comes from a 9 km weather model, which can be well off for a single mountain (Whistler reads about 40% high), so use it to pick weeks and be careful comparing totals.',
   },
+  open: {
+    title: 'Open now',
+    text: 'How much of the mountain is open, straight from the resort’s own lift and trail status feed, checked every 3 hours. The percentage is runs open out of all runs; lifts count as running when they’re open, on hold or scheduled to run today (so they don’t all read closed overnight). Bars show runs open by difficulty. Available for about 35 resorts whose owners (Alterra, Boyne, POWDR, Jackson Hole) publish an open feed. Vail Resorts and most smaller areas don’t, so check their official lift report.',
+  },
   calib: {
     title: 'Station corrections',
     text: 'Weather models smooth mountains, so Glades checks them against real measurements. Forecast: for US resorts with a SNOTEL snow station within 15 km, forecast precipitation is scaled by what the station measured versus what was forecast one day ahead, over two winters. Snow density: across the US and Canada, NOAA stations record both daily snowfall and its water content; comparing them with our temperature-based snow-to-water ratio shows where snow is wetter (coastal ranges) or drier than temperature suggests, and every area gets the factor from the stations around it. History: western US resorts near a SNOTEL station use its measured precipitation directly.',

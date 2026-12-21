@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { Calib, Climate, Resort, ResortWx, Slr, Summary, Units } from './lib/types';
+import type { Calib, Climate, Resort, ResortWx, Slr, Status, Summary, Units } from './lib/types';
 import { applyCalib, applySlr, pointOf } from './lib/resorts';
 import { fetchHourly } from './lib/openmeteo';
 import { processHourly, scoreAll } from './lib/snow';
@@ -50,6 +50,7 @@ interface Ctx {
   help: string | null; openHelp: (id: string | null) => void;
   airports: Record<string, [string, string, number][]> | null;
   climate: Climate | null;
+  status: Status | null; // how much of each mountain is open (some resorts)
 }
 
 const AppCtx = createContext<Ctx | null>(null);
@@ -87,6 +88,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [help, openHelp] = useState<string | null>(null);
   const [airports, setAirports] = useState<Ctx['airports']>(null);
   const [climate, setClimate] = useState<Climate | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
+  const loadStatus = useCallback(() => {
+    fetch(`${import.meta.env.BASE_URL}data/status.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((s) => s && setStatus(s)).catch(() => {});
+  }, []);
 
   // The summary is rebuilt every few hours in CI. Load it, and reload it when a long-open tab comes back.
   const loadedAt = useRef(0);
@@ -119,12 +124,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // extras load after the essentials
     fetch(`${base}data/airports.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then(setAirports).catch(() => {});
     fetch(`${base}data/climate.json`, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then(setClimate).catch(() => {});
+    loadStatus();
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && Date.now() - loadedAt.current > 30 * 60_000) loadSummary();
+      if (document.visibilityState === 'visible' && Date.now() - loadedAt.current > 30 * 60_000) { loadSummary(); loadStatus(); }
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [loadSummary]);
+  }, [loadSummary, loadStatus]);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
 
@@ -205,7 +211,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const value: Ctx = {
     resorts, byId, wx, generated, fullAt, loading, error,
     units, setUnits, theme, setTheme, view, setView, timeframe, setTimeframe, showAll, setShowAll,
-    favorites, toggleFavorite, selected, select: setSelected, me, locate, refresh, refreshing, updateWx, help, openHelp, airports, climate,
+    favorites, toggleFavorite, selected, select: setSelected, me, locate, refresh, refreshing, updateWx, help, openHelp, airports, climate, status,
   };
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }
